@@ -71,11 +71,18 @@ final class LiveActivityManager {
     ///   - totalDistanceMeters: Total route distance in meters
     ///   - totalPOIs: Number of POIs on the route
     ///   - startDate: The moment the walk began — used for the on-device timer
+    ///   - loopShape: The route outline for the card's small loop drawing
+    ///     (see `LiveActivityRouteSummary.loopShape`).
+    ///   - stops: Sights (and cafés for Pro) along the route, for the track.
+    ///   - expectedFinishDate: When the walker should be back at the start.
     func startActivity(
         routeName: String,
         totalDistanceMeters: Double,
         totalPOIs: Int,
-        startDate: Date
+        startDate: Date,
+        loopShape: [Double] = [],
+        stops: [WalkActivityAttributes.Stop] = [],
+        expectedFinishDate: Date? = nil
     ) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             logger.info("Live Activities not enabled — skipping start")
@@ -90,7 +97,9 @@ final class LiveActivityManager {
         let attributes = WalkActivityAttributes(
             routeName: routeName,
             totalDistanceMeters: totalDistanceMeters,
-            totalPOIs: totalPOIs
+            totalPOIs: totalPOIs,
+            loopShape: loopShape,
+            stops: stops
         )
 
         let initialState = WalkActivityAttributes.ContentState(
@@ -102,7 +111,8 @@ final class LiveActivityManager {
             progressFraction: 0,
             nextDirectionArrow: nil,
             nextDirectionText: nil,
-            nextDirectionDistanceMeters: nil
+            nextDirectionDistanceMeters: nil,
+            expectedFinishDate: expectedFinishDate
         )
 
         do {
@@ -140,7 +150,9 @@ final class LiveActivityManager {
         progressFraction: Double,
         nextDirectionArrow: String? = nil,
         nextDirectionText: String? = nil,
-        nextDirectionDistanceMeters: Double? = nil
+        nextDirectionDistanceMeters: Double? = nil,
+        nextPOIKind: String? = nil,
+        expectedFinishDate: Date? = nil
     ) {
         guard currentActivity != nil,
               let startDate = walkStartDate else { return }
@@ -154,7 +166,9 @@ final class LiveActivityManager {
             progressFraction: progressFraction,
             nextDirectionArrow: nextDirectionArrow,
             nextDirectionText: nextDirectionText,
-            nextDirectionDistanceMeters: nextDirectionDistanceMeters
+            nextDirectionDistanceMeters: nextDirectionDistanceMeters,
+            expectedFinishDate: expectedFinishDate,
+            nextPOIKind: nextPOIKind
         )
 
         // Always store the latest state
@@ -220,8 +234,21 @@ final class LiveActivityManager {
         )
     }
 
-    /// Ends the current Live Activity. Called when the walk finishes.
-    func endActivity() {
+    /// What the card shows after a completed walk.
+    struct FinishedWalk {
+        let distanceMeters: Double
+        let durationSeconds: Double
+        let stepCount: Int?
+    }
+
+    /// How long a "Loop done!" card stays on the Lock Screen.
+    private let finishedCardLifetime: TimeInterval = 10 * 60
+
+    /// Ends the current Live Activity. Called when the walk stops.
+    /// - Parameter finished: Set for a completed walk: the card turns into
+    ///   "Loop done!" for a few minutes. Nil (ended early, cancelled) removes
+    ///   the card at once, as before.
+    func endActivity(finished: FinishedWalk? = nil) {
         guard let activity = currentActivity else { return }
 
         // Clear update state immediately so no more updates are attempted
@@ -235,22 +262,28 @@ final class LiveActivityManager {
 
         let finalState = WalkActivityAttributes.ContentState(
             walkStartDate: walkStartDate ?? Date(),
-            distanceWalkedMeters: 0,
+            distanceWalkedMeters: finished?.distanceMeters ?? 0,
             currentPaceMetersPerSecond: 0,
             nextPOIName: nil,
             nextPOIDistanceMeters: nil,
             progressFraction: 1.0,
             nextDirectionArrow: nil,
             nextDirectionText: nil,
-            nextDirectionDistanceMeters: nil
+            nextDirectionDistanceMeters: nil,
+            isFinished: finished != nil,
+            finishedDurationSeconds: finished?.durationSeconds,
+            finishedStepCount: finished?.stepCount
         )
 
         walkStartDate = nil
 
         let content = ActivityContent(state: finalState, staleDate: nil)
+        let policy: ActivityUIDismissalPolicy = finished != nil
+            ? .after(Date().addingTimeInterval(finishedCardLifetime))
+            : .immediate
 
         Task {
-            await activityToEnd.end(content, dismissalPolicy: .immediate)
+            await activityToEnd.end(content, dismissalPolicy: policy)
             logger.info("Live Activity ended — id: \(activityToEnd.id)")
         }
     }

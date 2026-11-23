@@ -87,6 +87,7 @@
 		781F7442E1C17485C04CCA44 /* WalkFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41BB8120A2AD38095766B464 /* WalkFeedback.swift */; };
 		793E833B59A7BBD624944DA2 /* WalkNavigationViewModel+RouteMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAE8ADD6FBF658B42A63CEA /* WalkNavigationViewModel+RouteMath.swift */; };
 		7FDCD6A49F8E7B43E24DB4E1 /* RouteSelectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DE7DDA68055DAA3BFF0E1B0 /* RouteSelectionViewModel.swift */; };
+		868D556AA82A9810F022DD5F /* LockScreenCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 717703DD3B8636C5DA6DCE6D /* LockScreenCardTests.swift */; };
 		877953D43B2F93CBF476BFF2 /* LocationProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526DB4727286105D8FBA8DCD /* LocationProviding.swift */; };
 		89C9358A2C304AB3316061E5 /* LoooprLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5209841053BC3D479FD8746D /* LoooprLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8B771D600475C31464E6632F /* FeedbackSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28A1226B95C2BA753B5E877 /* FeedbackSectionView.swift */; };
@@ -136,6 +137,7 @@
 		C917937CA80DDFF068B25830 /* RouteGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5BE3F82061576B0BDD1EA5 /* RouteGeometry.swift */; };
 		C9205E8622687F9459FE6830 /* LoooprTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A3C272A56313F6BA4E1C63 /* LoooprTabBar.swift */; };
 		CE8DE6475E42529E15AA4D88 /* PaywallSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3709B493B31CA600C4B0CC4B /* PaywallSource.swift */; };
+		CE90852CC3993CDFB8065336 /* LiveActivityRouteSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6B19290E751FFA89F9B8D7 /* LiveActivityRouteSummary.swift */; };
 		CF27F0E2AE689709B290FCB8 /* NavigationDirecting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BB27B3B9F6F8C843175DE5E /* NavigationDirecting.swift */; };
 		CF7031D6CC210F8A97B50F9C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F67AE7FB5F912C7EB76C7E8D /* Localizable.xcstrings */; };
 		CFADF9889409827D615330C3 /* LoooprTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2681139FE02503BC9DD568B1 /* LoooprTests.swift */; };
@@ -283,6 +285,7 @@
 		686006BF99B13AD282082054 /* OffRouteBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffRouteBannerView.swift; sourceTree = "<group>"; };
 		6C2AC21B6CB05ADABD065B7B /* NavigationStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationStep.swift; sourceTree = "<group>"; };
 		6F46F6A2D0352E49EB616378 /* TerrainCalibrationCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerrainCalibrationCache.swift; sourceTree = "<group>"; };
+		717703DD3B8636C5DA6DCE6D /* LockScreenCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenCardTests.swift; sourceTree = "<group>"; };
 		74621340F5C5598C623BF764 /* Route.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Route.swift; sourceTree = "<group>"; };
 		77C717168DDB19B39FED0065 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		785BE96C2AB403A89833C286 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -313,6 +316,7 @@
 		A2D4E506357D473BBC64ED07 /* SupabaseClientProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseClientProvider.swift; sourceTree = "<group>"; };
 		A461B03945F816DEC26B0CFF /* LiveElevationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveElevationService.swift; sourceTree = "<group>"; };
 		AADFED3D9A4205B98DDD478D /* WalkLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkLiveActivity.swift; sourceTree = "<group>"; };
+		AB6B19290E751FFA89F9B8D7 /* LiveActivityRouteSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityRouteSummary.swift; sourceTree = "<group>"; };
 		AD8FA7E9FBE1AD9B4B95460F /* ProfileViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileViewModel.swift; sourceTree = "<group>"; };
 		ADFABF66B50C5DAE8B60BBC5 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		AEF135D93355795C4120E2BC /* ServiceContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceContainer.swift; sourceTree = "<group>"; };
@@ -833,6 +837,7 @@
 			isa = PBXGroup;
 			children = (
 				850587C8D248542D7D5D4A27 /* LiveActivityManager.swift */,
+				AB6B19290E751FFA89F9B8D7 /* LiveActivityRouteSummary.swift */,
 			);
 			path = LiveActivity;
 			sourceTree = "<group>";
@@ -871,6 +876,7 @@
 				C5CD6057FC3B64D0D952644B /* ApproachingPOIMonitorTests.swift */,
 				0C81F46741EF809DC612E590 /* ElevationCalculatorTests.swift */,
 				37E2FEC0301F219789C885EB /* GPXExporterTests.swift */,
+				717703DD3B8636C5DA6DCE6D /* LockScreenCardTests.swift */,
 				2681139FE02503BC9DD568B1 /* LoooprTests.swift */,
 				932CA0366246995E1DC46C40 /* POIOpeningHoursTests.swift */,
 				D31CBD0252D253DD96BF79AD /* Release15Tests.swift */,
@@ -1249,6 +1255,7 @@
 				A600907F37EC6CBCDDA450F8 /* ApproachingPOIMonitorTests.swift in Sources */,
 				5CAF37B680A02523D1BD24FD /* ElevationCalculatorTests.swift in Sources */,
 				1F60D28A34847A3FB9ED4A3B /* GPXExporterTests.swift in Sources */,
+				868D556AA82A9810F022DD5F /* LockScreenCardTests.swift in Sources */,
 				CFADF9889409827D615330C3 /* LoooprTests.swift in Sources */,
 				8F99566954DE62BBD63A431C /* POIOpeningHoursTests.swift in Sources */,
 				BD66ACB869890F77636CE0B2 /* Release15Tests.swift in Sources */,
@@ -1325,6 +1332,7 @@
 				50A7AC71AA75BBDB89492865 /* HomeViewModel.swift in Sources */,
 				FEEC9D69498D5DC0DEF408AC /* Injected.swift in Sources */,
 				BE9D452A7011D0355D61B5E8 /* LiveActivityManager.swift in Sources */,
+				CE90852CC3993CDFB8065336 /* LiveActivityRouteSummary.swift in Sources */,
 				C42D62FAD76F1BD0ACC06781 /* LiveElevationService.swift in Sources */,
 				573F3BBBA2FE575EBE9BC4E9 /* LiveHealthWorkoutService.swift in Sources */,
 				9395F047AEABD3BB2E671786 /* LivePedometerService.swift in Sources */,
@@ -1452,7 +1460,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Looopr/Looopr.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GOOGLE_PLACES_API_KEY = "$(GOOGLE_PLACES_API_KEY)";
 				INFOPLIST_FILE = Looopr/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1460,7 +1468,7 @@
 					"@executable_path/Frameworks",
 				);
 				MAPBOX_ACCESS_TOKEN = "$(MAPBOX_ACCESS_TOKEN)";
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.astrontech.looopr;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -1629,14 +1637,14 @@
 		BEE7C37A373069041CCD8C48 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				INFOPLIST_FILE = LoooprLiveActivity/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.astrontech.looopr.LoooprLiveActivity;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1664,14 +1672,14 @@
 		D535D323A212142A93CE8F2F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				INFOPLIST_FILE = LoooprLiveActivity/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.astrontech.looopr.LoooprLiveActivity;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1686,7 +1694,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Looopr/Looopr.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GOOGLE_PLACES_API_KEY = "$(GOOGLE_PLACES_API_KEY)";
 				INFOPLIST_FILE = Looopr/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1694,7 +1702,7 @@
 					"@executable_path/Frameworks",
 				);
 				MAPBOX_ACCESS_TOKEN = "$(MAPBOX_ACCESS_TOKEN)";
-				MARKETING_VERSION = 1.6;
+				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.astrontech.looopr;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;

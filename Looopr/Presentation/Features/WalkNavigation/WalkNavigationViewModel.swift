@@ -195,6 +195,18 @@ final class WalkNavigationViewModel {
     private let config: AppConfiguration
     private let logger = AppLogger(category: "WalkNav")
     private let liveActivityManager = LiveActivityManager.shared
+    /// Set by `finish()` so `stop()` ends the Live Activity with "Loop done!"
+    /// instead of removing it (an early end or cancel removes it at once).
+    private var isCompletingWalk = false
+    /// Pro users also see cafés on the Lock Screen track and as "next" stop.
+    private var showsCafesOnLockScreen: Bool {
+        ServiceContainer.shared.resolveOptional(SubscriptionProviding.self)?.isPaidSubscriber ?? false
+    }
+    /// The route's planned walking speed, for the first minutes' ETA.
+    private var plannedMetersPerSecond: Double {
+        let seconds = Double(route.durationMinutes) * 60
+        return seconds > 0 ? route.distanceKilometers * 1000 / seconds : 0
+    }
 
     private var locationCancellable: AnyCancellable?
     private var headingCancellable: AnyCancellable?
@@ -312,11 +324,25 @@ final class WalkNavigationViewModel {
             logger.info("Navigation started with \(steps.count) steps")
 
             // Start Live Activity and its dedicated update timer
+            let cafes = showsCafesOnLockScreen ? route.foodSpots.map { $0.location.clCoordinate } : []
             liveActivityManager.startActivity(
                 routeName: L10n.RouteName.localized(route.baseName),
                 totalDistanceMeters: route.distanceKilometers * 1000,
                 totalPOIs: route.pois.count,
-                startDate: startTime
+                startDate: startTime,
+                loopShape: LiveActivityRouteSummary.loopShape(for: activePolyline),
+                stops: LiveActivityRouteSummary.stops(
+                    sights: route.attractions.map { $0.location.clCoordinate },
+                    cafes: cafes,
+                    along: activePolyline
+                ),
+                expectedFinishDate: LiveActivityRouteSummary.expectedFinishDate(
+                    now: Date(),
+                    remainingMeters: remainingMeters,
+                    walkedMeters: 0,
+                    elapsedSeconds: 0,
+                    plannedMetersPerSecond: plannedMetersPerSecond
+                )
             )
             startLiveActivityTimer()
         } catch {
@@ -347,10 +373,17 @@ final class WalkNavigationViewModel {
         // End Live Activity and its dedicated timer
         liveActivityTimer?.invalidate()
         liveActivityTimer = nil
-        liveActivityManager.endActivity()
+        liveActivityManager.endActivity(finished: isCompletingWalk
+            ? LiveActivityManager.FinishedWalk(
+                distanceMeters: distanceWalked,
+                durationSeconds: session.durationSeconds,
+                stepCount: stepCount > 0 ? stepCount : nil
+            )
+            : nil)
     }
 
     func finish() async {
+        isCompletingWalk = true
         await stop()
         analytics.track(.walkCompleted(
             routeId: route.id,
@@ -1182,22 +1215,33 @@ final class WalkNavigationViewModel {
             progressFraction: progressFraction,
             nextDirectionArrow: directionArrow,
             nextDirectionText: directionText,
-            nextDirectionDistanceMeters: directionDistance
+            nextDirectionDistanceMeters: directionDistance,
+            nextPOIKind: nextPOI?.kind,
+            expectedFinishDate: LiveActivityRouteSummary.expectedFinishDate(
+                now: Date(),
+                remainingMeters: remainingMeters,
+                walkedMeters: distanceWalked,
+                elapsedSeconds: elapsedSeconds,
+                plannedMetersPerSecond: plannedMetersPerSecond
+            )
         )
     }
 
-    /// Finds the next POI the user hasn't passed yet, based on distance along route.
-    private func findNextUpcomingPOI() -> (name: String, distance: Double)? {
+    /// Finds the nearest sight (and, for Pro, café) the user hasn't passed yet.
+    private func findNextUpcomingPOI() -> (name: String, distance: Double, kind: String)? {
         guard let location = userLocation else { return nil }
 
-        // Filter to attractions (main POIs) and sort by distance along route
-        let upcomingPOIs = route.attractions
-            .compactMap { poi -> (name: String, distance: Double)? in
-                let poiCoord = poi.location.clCoordinate
-                let distanceToPOI = location.distance(to: poiCoord)
+        let sights = route.attractions.map { ($0, WalkActivityAttributes.Stop.Kind.sight) }
+        let cafes = showsCafesOnLockScreen
+            ? route.foodSpots.map { ($0, WalkActivityAttributes.Stop.Kind.cafe) }
+            : []
+
+        let upcomingPOIs = (sights + cafes)
+            .compactMap { poi, kind -> (name: String, distance: Double, kind: String)? in
+                let distanceToPOI = location.distance(to: poi.location.clCoordinate)
                 // Only show POIs that are still ahead (more than 50m away)
                 guard distanceToPOI > 50 else { return nil }
-                return (name: poi.name, distance: distanceToPOI)
+                return (name: poi.name, distance: distanceToPOI, kind: kind.rawValue)
             }
             .sorted { $0.distance < $1.distance }
 
