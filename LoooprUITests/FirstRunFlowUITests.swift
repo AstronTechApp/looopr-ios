@@ -187,6 +187,117 @@ final class FirstRunFlowUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "the app must still be running")
     }
 
+    // MARK: - App Store screenshot 5: the Lock Screen card (1.7)
+
+    /// Not a check: opens a loop's detail in Amsterdam's canal belt (so its
+    /// sights load), starts the walk as Pro, locks the simulator and saves
+    /// the Lock Screen to .claude/uitest-shots/appstore-<lang>-05-lock.png.
+    /// Run once per language: LOCK_SHOT_LANG=nl (default en).
+    func testCaptureLockScreenForAppStore() throws {
+        let lang = ProcessInfo.processInfo.environment["LOCK_SHOT_LANG"] ?? "en"
+        // The card is drawn by the widget extension, which follows the
+        // simulator's own language, not the app's launch arguments: run
+        // testSetSimulatorLanguageForCapture with the same LOCK_SHOT_LANG first.
+
+        XCUIDevice.shared.appearance = .light
+        shotPrefix = "appstore-"
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 52.3667, longitude: 4.8945))
+        app = XCUIApplication()
+        app.launchArguments += [
+            "-onboarding.hasCompleted", "YES",
+            "-auth.continuedAsGuest", "YES",
+            "-paywall.firstSearchShown", "YES",
+            "-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "nl" ? "nl_NL" : "en_GB",
+            "-uiTest.appearance", "light",
+            "-uiTest.pro", "YES"
+        ]
+        app.launch()
+        let find = app.buttons[lang == "nl" ? "Vind Mijn Looopr" : "Find My Looopr"]
+        if !find.waitForExistence(timeout: 20) { shot("\(lang)-05-debug-home"); XCTFail("no Home button") }
+        find.tap()
+        allowLocationIfAsked()
+        XCTAssertTrue(app.buttons["routeCardMap"].firstMatch.waitForExistence(timeout: 60), "loops should load")
+        let row = app.buttons["routeCardPOIRow"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        scrollTo(row, attempts: 3)
+        row.tap()
+        XCTAssertTrue(app.buttons["poiTab.onRoute"].waitForExistence(timeout: 60), "sights load in the detail")
+        sleep(4)
+        let start = app.buttons[lang == "nl" ? "Start deze Looopr" : "Start This Looopr"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        allowLocationIfAsked()
+        XCTAssertTrue(app.buttons["walkStopButton"].waitForExistence(timeout: 30))
+        sleep(12)  // first Live Activity updates (ETA, next stop)
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))  // wake: Lock Screen
+        sleep(3)
+        // First time only: iOS asks under the card whether to allow it.
+        for label in ["Always Allow", "Allow", "Sta altijd toe", "Sta toe"] where springboard.buttons[label].exists {
+            springboard.buttons[label].tap()
+            sleep(2)
+        }
+        sleep(10)  // let the card update once more
+        shot("\(lang)-05-lock")
+        XCUIDevice.shared.press(.home)  // unlock (no passcode on the simulator)
+        sleep(2)
+        app.terminate()
+    }
+
+    /// Helper for the App Store capture: puts the simulator's own language
+    /// (which the Lock Screen card follows) first. LOCK_SHOT_LANG=nl or en.
+    func testSetSimulatorLanguageForCapture() throws {
+        let lang = ProcessInfo.processInfo.environment["LOCK_SHOT_LANG"] ?? "en"
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.terminate()
+        settings.activate()
+        sleep(2)
+        for label in ["General", "Algemeen"] where settings.staticTexts[label].firstMatch.exists {
+            settings.staticTexts[label].firstMatch.tap(); break
+        }
+        sleep(1)
+        let lr = settings.cells["LOCALE"].exists ? nil : (["Language & Region", "Taal en regio"].map { settings.staticTexts[$0].firstMatch }.first { $0.exists })
+        var tries = 0
+        while let lr, !lr.isHittable && tries < 5 { settings.swipeUp(); tries += 1 }
+        lr?.tap()
+        sleep(2)
+        let first = settings.cells.matching(NSPredicate(format: "identifier IN %@", ["en-NL", "nl-NL"])).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let wanted = lang == "nl" ? "nl-NL" : "en-NL"
+        if first.identifier != wanted {
+            let edit = settings.buttons["Edit"].exists ? settings.buttons["Edit"] : settings.buttons["Wijzig"]
+            edit.tap()
+            sleep(1)
+            let mover = settings.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder' OR label BEGINSWITH 'Wijzig volgorde'"))
+            let from = lang == "nl" ? mover.element(boundBy: 1) : mover.element(boundBy: 1)
+            let to = mover.element(boundBy: 0)
+            from.press(forDuration: 0.8, thenDragTo: to)
+            sleep(1)
+            dump(settings, "lang-after-drag")
+            for label in ["Done", "Gereed", "Klaar"] where settings.buttons[label].exists { settings.buttons[label].tap(); break }
+            sleep(2)
+            dump(settings, "lang-after-done")
+            for label in ["Continue", "Change to Dutch", "Change to English", "Ga door", "Doorgaan", "Wijzig in Engels", "Wijzig in Nederlands", "Wijzig in English"]
+            where settings.buttons[label].exists { settings.buttons[label].tap(); break }
+            sleep(15)  // SpringBoard restarts in the new language
+        }
+        settings.activate()
+        sleep(3)
+        dump(settings, "lang-final")
+    }
+
+    private func dump(_ a: XCUIApplication, _ name: String) {
+        shot(name)
+        if let home = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] {
+            let url = URL(fileURLWithPath: home).appendingPathComponent("Muter/.claude/uitest-shots/\(name).txt")
+            try? a.debugDescription.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+
     private func assertHomeShown(shot prefix: String) {
         let find = app.buttons["Find My Looopr"]
         let shown = find.waitForExistence(timeout: 3) && find.isHittable
