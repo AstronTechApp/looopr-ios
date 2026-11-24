@@ -166,7 +166,9 @@ struct AppConfiguration: Sendable {
         ),
         navigation: Navigation(
             stepAdvanceThresholdMeters: 12,
-            offRouteThresholdMeters: 50,
+            // 75 m (was 50): footpath GPS drift of 52–67 m caused
+            // five reroutes on one calm walk (1.6 test, Nov 2026).
+            offRouteThresholdMeters: 75,
             offRouteHoldSeconds: 8,
             rerouteCooldownSeconds: 30,
             noProgressTimeoutSeconds: 90,
