@@ -145,6 +145,48 @@ final class FirstRunFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["routeCardMap"].firstMatch.waitForExistence(timeout: 60), "loops should load")
     }
 
+    // MARK: - 24 Nov: LOOOPR-IOS-A (crash after ending a walk early)
+
+    /// Sentry LOOOPR-IOS-A (1.5 and 1.6, 4 users): end a walk early from
+    /// the route list, land on Home, search again within seconds → fatal
+    /// "No Observable object of type AppRouter found". The new search
+    /// rebuilt the Explore stack while iOS was still asking its old screens
+    /// (the walk had hidden the status bar) for their preferences.
+    func testSearchAgainRightAfterEndingAWalkEarlyDoesNotCrash() throws {
+        try searchAsGuest(shot: "end-early")
+        let start = app.buttons["Start Walk"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "a loop card offers Start Walk")
+        start.tap()
+        allowLocationIfAsked()
+
+        let stop = app.buttons["walkStopButton"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 30), "the walk screen shows its stop button")
+        sleep(3)
+        stop.tap()
+        let endWalk = app.buttons["End Walk"]
+        XCTAssertTrue(endWalk.waitForExistence(timeout: 5))
+        endWalk.tap()
+
+        let find = app.buttons["Find My Looopr"]
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "ending early lands on Home")
+        find.tap()
+        sleep(3)
+        XCTAssertEqual(app.state, .runningForeground, "the app must still be running")
+        XCTAssertTrue(app.buttons["routeCardMap"].firstMatch.waitForExistence(timeout: 60), "the new search shows loops")
+        shot("end-early-search-again")
+
+        // Once more, the other way round: end early, then search at once.
+        app.buttons["Start Walk"].firstMatch.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 30))
+        stop.tap()
+        XCTAssertTrue(endWalk.waitForExistence(timeout: 5))
+        endWalk.tap()
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        find.tap()
+        sleep(3)
+        XCTAssertEqual(app.state, .runningForeground, "the app must still be running")
+    }
+
     private func assertHomeShown(shot prefix: String) {
         let find = app.buttons["Find My Looopr"]
         let shown = find.waitForExistence(timeout: 3) && find.isHittable

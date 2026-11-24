@@ -122,11 +122,20 @@ struct AppRootView: View {
 
     @ViewBuilder
     private func destinationView(for route: AppRoute, in tab: LoooprTab? = nil) -> some View {
-        if hosts(route, in: tab) {
-            hostedDestinationView(for: route)
-        } else {
-            LoooprTheme.Colors.background.ignoresSafeArea()
+        Group {
+            if hosts(route, in: tab) {
+                hostedDestinationView(for: route)
+            } else {
+                LoooprTheme.Colors.background.ignoresSafeArea()
+            }
         }
+        // Each pushed screen carries the router itself (LOOOPR-IOS-A, 1.5–1.6:
+        // 4 users). When a new search rebuilds the Explore stack right after a
+        // walk, iOS can still ask the old stack's screens for their status-bar
+        // preference; by then they no longer inherit the TabView's
+        // environment, and `@Environment(AppRouter.self)` was a fatal error.
+        .environment(router)
+        .environment(authService)
     }
 
     @ViewBuilder
@@ -172,6 +181,7 @@ struct AppRootView: View {
             Tab(L10n.Tab.home, systemImage: "house", value: LoooprTab.home) {
                 NavigationStack(path: path(for: .home)) {
                     HomeView()
+                        .environment(router)
                         .navigationDestination(for: AppRoute.self) { route in
                             destinationView(for: route, in: .home)
                         }
@@ -181,6 +191,7 @@ struct AppRootView: View {
             Tab(L10n.Tab.explore, systemImage: "location", value: LoooprTab.explore) {
                 NavigationStack(path: path(for: .explore)) {
                     HomeView()
+                        .environment(router)
                         .navigationDestination(for: AppRoute.self) { route in
                             destinationView(for: route, in: .explore)
                         }
@@ -192,6 +203,7 @@ struct AppRootView: View {
             Tab(L10n.Tab.savedRoutes, systemImage: "bookmark", value: LoooprTab.savedRoutes) {
                 NavigationStack(path: path(for: .savedRoutes)) {
                     SavedRoutesView()
+                        .environment(router)
                         .navigationDestination(for: AppRoute.self) { route in
                             destinationView(for: route, in: .savedRoutes)
                         }
@@ -201,6 +213,7 @@ struct AppRootView: View {
             Tab(L10n.Tab.profile, systemImage: "person", value: LoooprTab.profile) {
                 NavigationStack(path: path(for: .profile)) {
                     ProfileView()
+                        .environment(router)
                         .navigationDestination(for: AppRoute.self) { route in
                             destinationView(for: route, in: .profile)
                         }
@@ -226,6 +239,7 @@ struct AppRootView: View {
                 case .home, .explore:
                     NavigationStack(path: $router.path) {
                         HomeView()
+                            .environment(router)
                             .navigationDestination(for: AppRoute.self) { route in
                                 destinationView(for: route)
                             }
@@ -233,6 +247,7 @@ struct AppRootView: View {
                 case .savedRoutes:
                     NavigationStack(path: $router.path) {
                         SavedRoutesView()
+                            .environment(router)
                             .navigationDestination(for: AppRoute.self) { route in
                                 destinationView(for: route)
                             }
@@ -240,6 +255,7 @@ struct AppRootView: View {
                 case .profile:
                     NavigationStack(path: $router.path) {
                         ProfileView()
+                            .environment(router)
                             .navigationDestination(for: AppRoute.self) { route in
                                 destinationView(for: route)
                             }

@@ -625,6 +625,7 @@ struct WalkNavigationView: View {
                     .foregroundStyle(.white)
             }
         }
+        .accessibilityIdentifier("walkStopButton")
     }
 
     // MARK: - Loading Overlay

@@ -136,6 +136,7 @@
 		C8564018EA0CDA0F265516B6 /* WrongWayDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03A04B4D6DDC49A202E56CDE /* WrongWayDetector.swift */; };
 		C917937CA80DDFF068B25830 /* RouteGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5BE3F82061576B0BDD1EA5 /* RouteGeometry.swift */; };
 		C9205E8622687F9459FE6830 /* LoooprTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A3C272A56313F6BA4E1C63 /* LoooprTabBar.swift */; };
+		CDF1FA6034DF12FC777CC1FD /* OffRouteDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE3D0FC0AE61982298E2F4AA /* OffRouteDetectorTests.swift */; };
 		CE8DE6475E42529E15AA4D88 /* PaywallSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3709B493B31CA600C4B0CC4B /* PaywallSource.swift */; };
 		CE90852CC3993CDFB8065336 /* LiveActivityRouteSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6B19290E751FFA89F9B8D7 /* LiveActivityRouteSummary.swift */; };
 		CF27F0E2AE689709B290FCB8 /* NavigationDirecting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BB27B3B9F6F8C843175DE5E /* NavigationDirecting.swift */; };
@@ -377,6 +378,7 @@
 		F67AE7FB5F912C7EB76C7E8D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		F7445DB6D78C65291FC52233 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		FBDCE7B159032F187A58E71F /* RouteGenerationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteGenerationService.swift; sourceTree = "<group>"; };
+		FE3D0FC0AE61982298E2F4AA /* OffRouteDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffRouteDetectorTests.swift; sourceTree = "<group>"; };
 		FE6354FFC4C639D8F116BFCE /* FeedbackSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackSheetView.swift; sourceTree = "<group>"; };
 		FF2B7ABEBD818532C284B298 /* POICardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = POICardView.swift; sourceTree = "<group>"; };
 		FFA9CF38593F60B6C9391B90 /* GooglePlacesAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GooglePlacesAPI.swift; sourceTree = "<group>"; };
@@ -878,6 +880,7 @@
 				37E2FEC0301F219789C885EB /* GPXExporterTests.swift */,
 				717703DD3B8636C5DA6DCE6D /* LockScreenCardTests.swift */,
 				2681139FE02503BC9DD568B1 /* LoooprTests.swift */,
+				FE3D0FC0AE61982298E2F4AA /* OffRouteDetectorTests.swift */,
 				932CA0366246995E1DC46C40 /* POIOpeningHoursTests.swift */,
 				D31CBD0252D253DD96BF79AD /* Release15Tests.swift */,
 				E498E2984E49683D65FAEC5E /* RerouteLoopTests.swift */,
@@ -1257,6 +1260,7 @@
 				1F60D28A34847A3FB9ED4A3B /* GPXExporterTests.swift in Sources */,
 				868D556AA82A9810F022DD5F /* LockScreenCardTests.swift in Sources */,
 				CFADF9889409827D615330C3 /* LoooprTests.swift in Sources */,
+				CDF1FA6034DF12FC777CC1FD /* OffRouteDetectorTests.swift in Sources */,
 				8F99566954DE62BBD63A431C /* POIOpeningHoursTests.swift in Sources */,
 				BD66ACB869890F77636CE0B2 /* Release15Tests.swift in Sources */,
 				AB7134DB198F2C0AC4ACAA72 /* RerouteLoopTests.swift in Sources */,
