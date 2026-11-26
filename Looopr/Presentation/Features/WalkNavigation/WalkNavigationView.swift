@@ -213,6 +213,18 @@ struct WalkNavigationView: View {
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar, .tabBar)
         .statusBarHidden()
+        .sheet(isPresented: Binding(
+            get: { viewModel.showMotionExplainer },
+            // Swiping the sheet away counts as "Not now".
+            set: { if !$0 { viewModel.declineStepCounting() } }
+        )) {
+            MotionExplainerSheet(
+                onAllow: { viewModel.allowStepCounting() },
+                onNotNow: { viewModel.declineStepCounting() }
+            )
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
+        }
         .confirmationDialog(L10n.WalkNavigation.endWalk, isPresented: $showStopConfirmation) {
             Button(L10n.WalkNavigation.saveAndFinish) { Task { await viewModel.finish() } }
             Button(L10n.WalkNavigation.endWalkButton, role: .destructive) {
@@ -847,5 +859,52 @@ private struct NavigationArrowShape: Shape {
         p.addLine(to: botL)
         p.closeSubpath()
         return p
+    }
+}
+
+// MARK: - Motion & Fitness explainer
+
+/// Shown at the start of a walk while iOS hasn't asked for Motion & Fitness
+/// access yet, so the system prompt that follows "Count my steps" makes sense.
+private struct MotionExplainerSheet: View {
+    let onAllow: () -> Void
+    let onNotNow: () -> Void
+
+    var body: some View {
+        VStack(spacing: LoooprTheme.Spacing.md) {
+            Image(systemName: "shoeprints.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(LoooprTheme.Colors.primary)
+                .padding(.top, LoooprTheme.Spacing.lg)
+
+            Text(L10n.MotionExplainer.title)
+                .font(LoooprTheme.Typography.title)
+                .foregroundStyle(LoooprTheme.Colors.textPrimary)
+                .multilineTextAlignment(.center)
+
+            Text(L10n.MotionExplainer.message)
+                .font(LoooprTheme.Typography.body)
+                .foregroundStyle(LoooprTheme.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 0)
+
+            VStack(spacing: LoooprTheme.Spacing.sm) {
+                Button(action: onAllow) {
+                    Text(L10n.MotionExplainer.allow)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.loooprPrimary)
+
+                Button(action: onNotNow) {
+                    Text(L10n.MotionExplainer.notNow)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.loooprSecondary)
+            }
+        }
+        .padding(.horizontal, LoooprTheme.Spacing.screenHorizontal)
+        .padding(.bottom, LoooprTheme.Spacing.md)
     }
 }

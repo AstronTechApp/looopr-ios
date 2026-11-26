@@ -20,13 +20,20 @@ final class LivePedometerService: PedometerProviding, @unchecked Sendable {
         }
     }
 
-    func startCounting() {
+    var isAuthorized: Bool {
+        CMPedometer.authorizationStatus() == .authorized
+    }
+
+    var needsAuthorizationPrompt: Bool {
+        isAvailable && CMPedometer.authorizationStatus() == .notDetermined
+    }
+
+    func startCounting(from start: Date) {
         guard isAvailable else {
             logger.warning("Step counting not available on this device")
             return
         }
 
-        let start = Date()
         startDate = start
         currentStepCount = 0
         logger.info("Pedometer starting; Motion & Fitness authorization: \(Self.describe(CMPedometer.authorizationStatus()))")

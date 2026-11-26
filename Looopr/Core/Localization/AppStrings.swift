@@ -335,6 +335,13 @@ enum L10n {
     }
 
     // MARK: - Wrong Way Alert
+    enum MotionExplainer {
+        static var title: String { String(localized: "motionExplainer.title", defaultValue: "Count your steps?", bundle: LocalizationManager.bundle) }
+        static var message: String { String(localized: "motionExplainer.message", defaultValue: "Looopr can show how many steps each walk took, using your iPhone's motion sensor. iOS will ask for access next.", bundle: LocalizationManager.bundle) }
+        static var allow: String { String(localized: "motionExplainer.allow", defaultValue: "Count my steps", bundle: LocalizationManager.bundle) }
+        static var notNow: String { String(localized: "motionExplainer.notNow", defaultValue: "Not now", bundle: LocalizationManager.bundle) }
+    }
+
     enum WrongWay {
         static var title: String { String(localized: "wrongWay.title", defaultValue: "Walking the other way?", bundle: LocalizationManager.bundle) }
         static var message: String { String(localized: "wrongWay.message", defaultValue: "Looks like you're heading in the opposite direction. Want to flip the route to match?", bundle: LocalizationManager.bundle) }

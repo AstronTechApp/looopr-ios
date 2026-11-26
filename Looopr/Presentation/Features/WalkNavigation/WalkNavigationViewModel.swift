@@ -52,6 +52,10 @@ final class WalkNavigationViewModel {
     private(set) var stepCount: Int = 0
     private(set) var routeArrows: [RouteArrow] = []
     private(set) var showWrongWayPrompt = false
+    /// The "Count your steps?" explainer, shown once before iOS's Motion &
+    /// Fitness prompt (see `MotionExplainerState`).
+    var showMotionExplainer = false
+    private let motionExplainer = MotionExplainerState()
     private(set) var isFlippingRoute = false
     private(set) var routeFlipPhase: RouteFlipPhase = .idle
     private(set) var routeToastMessage: String = L10n.WalkNavigation.routeUpdated
@@ -301,7 +305,13 @@ final class WalkNavigationViewModel {
         syncWrongWayDebug()
         locationService.setHighFrequencyUpdates(true)
         locationService.startUpdating()
-        pedometerService.startCounting()
+        if motionExplainer.shouldShow(needsAuthorizationPrompt: pedometerService.needsAuthorizationPrompt) {
+            // Hold off counting (and the system prompt) until the person has
+            // read the explainer. Counting later still covers the whole walk.
+            showMotionExplainer = true
+        } else {
+            pedometerService.startCounting(from: startTime)
+        }
         elevationService.startTracking()
 
         // Seed blue dot from an existing GPS fix immediately
@@ -382,6 +392,22 @@ final class WalkNavigationViewModel {
             : nil)
     }
 
+    /// "Count my steps" on the explainer: iOS shows its prompt next.
+    func allowStepCounting() {
+        guard showMotionExplainer else { return }
+        showMotionExplainer = false
+        analytics.track(.motionExplainerAnswered(choice: "allow"))
+        pedometerService.startCounting(from: startTime)
+    }
+
+    /// "Not now", or the explainer was swiped away. Asks again in two weeks.
+    func declineStepCounting() {
+        guard showMotionExplainer else { return }
+        showMotionExplainer = false
+        motionExplainer.snooze()
+        analytics.track(.motionExplainerAnswered(choice: "not_now"))
+    }
+
     func finish() async {
         isCompletingWalk = true
         await stop()
@@ -389,8 +415,10 @@ final class WalkNavigationViewModel {
             routeId: route.id,
             durationSeconds: session.durationSeconds,
             distanceMeters: session.distanceWalkedMeters,
-            stepCount: session.stepCount,
-            motionAuthorized: !pedometerService.isAuthorizationDenied,
+            // Without Motion & Fitness access the count is always 0, which
+            // says nothing about the walk — leave it out rather than send 0.
+            stepCount: pedometerService.isAuthorized ? session.stepCount : nil,
+            motionAuthorized: pedometerService.isAuthorized,
             plannedMinutes: session.plannedDurationMinutes,
             flipCount: flipCount,
             rerouteCount: rerouteCount
@@ -1313,5 +1341,32 @@ final class WalkNavigationViewModel {
                 currentStreetName = parts.joined(separator: ", ")
             }
         } catch { }
+    }
+}
+
+// MARK: - Motion & Fitness explainer
+
+/// Decides whether to show the "Count your steps?" explainer before iOS's
+/// Motion & Fitness prompt. The system prompt can only be shown once, so the
+/// explainer comes first and explains why. "Not now" hides it for a while
+/// instead of for good, so the person can still opt in on a later walk.
+struct MotionExplainerState {
+    static let snoozeInterval: TimeInterval = 14 * 24 * 60 * 60
+    private static let snoozedAtKey = "motionExplainer.snoozedAt"
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    func shouldShow(needsAuthorizationPrompt: Bool, now: Date = Date()) -> Bool {
+        guard needsAuthorizationPrompt else { return false }
+        guard let snoozedAt = defaults.object(forKey: Self.snoozedAtKey) as? Date else { return true }
+        return now.timeIntervalSince(snoozedAt) >= Self.snoozeInterval
+    }
+
+    func snooze(now: Date = Date()) {
+        defaults.set(now, forKey: Self.snoozedAtKey)
     }
 }

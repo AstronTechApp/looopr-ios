@@ -77,13 +77,19 @@ enum AnalyticsEvent: Sendable {
     case routeSaved(routeId: UUID, source: String)
     case routeUnsaved(routeId: UUID, source: String)
     case walkStarted(routeId: UUID, plannedMinutes: Int, plannedDistanceKm: Double)
+    /// The "Count your steps?" explainer before iOS's Motion & Fitness
+    /// prompt was answered. `choice`: `allow` (the system prompt follows) or
+    /// `not_now` (also when swiped away).
+    case motionExplainerAnswered(choice: String)
     case walkCompleted(
         routeId: UUID,
         durationSeconds: TimeInterval,
         distanceMeters: Double,
-        stepCount: Int,
-        /// False when Motion & Fitness is denied — a zero `stepCount` then
-        /// means "no permission", not "no steps".
+        /// Nil when Motion & Fitness access isn't granted: the count would
+        /// always be 0 then, which means "no permission", not "no steps".
+        stepCount: Int?,
+        /// True only when Motion & Fitness access is granted (until 1.7
+        /// build 18 it was also true while access was never asked).
         motionAuthorized: Bool,
         plannedMinutes: Int?,
         flipCount: Int,
@@ -164,6 +170,7 @@ enum AnalyticsEvent: Sendable {
         case .routeSelected:       return "route_selected"
         case .walkStarted:         return "walk_started"
         case .walkCompleted:       return "walk_completed"
+        case .motionExplainerAnswered: return "motion_explainer_answered"
         case .routeFlipped:        return "route_flipped"
         case .poiViewed:           return "poi_viewed"
         case .bookingLinkTapped:   return "booking_link_tapped"
@@ -240,13 +247,15 @@ enum AnalyticsEvent: Sendable {
                 "route_id": .string(routeId.uuidString),
                 "duration_seconds": .double(duration),
                 "distance_meters": .double(distance),
-                "step_count": .int(steps),
                 "motion_authorized": .bool(motionAuthorized),
                 "flip_count": .int(flips),
                 "reroute_count": .int(reroutes)
             ]
+            if let steps { props["step_count"] = .int(steps) }
             if let planned { props["planned_minutes"] = .int(planned) }
             return props
+        case .motionExplainerAnswered(let choice):
+            return ["choice": .string(choice)]
         case .routeFlipped(let routeId):
             return ["route_id": .string(routeId.uuidString)]
         case .poiViewed(let poiId, let category):
