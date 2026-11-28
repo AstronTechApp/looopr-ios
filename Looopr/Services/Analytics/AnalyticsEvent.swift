@@ -76,7 +76,10 @@ enum AnalyticsEvent: Sendable {
     /// A route was bookmarked / un-bookmarked. `source`: route_detail, finish_walk, saved_routes.
     case routeSaved(routeId: UUID, source: String)
     case routeUnsaved(routeId: UUID, source: String)
-    case walkStarted(routeId: UUID, plannedMinutes: Int, plannedDistanceKm: Double)
+    /// `paceSettingKmh` is the walking pace the loop was generated for
+    /// (Settings › Walking pace); `plannedSpeedKmh` the route's own
+    /// distance ÷ duration, i.e. the speed its "N min" assumes.
+    case walkStarted(routeId: UUID, plannedMinutes: Int, plannedDistanceKm: Double, paceSettingKmh: Double, plannedSpeedKmh: Double?)
     /// The "Count your steps?" explainer before iOS's Motion & Fitness
     /// prompt was answered. `choice`: `allow` (the system prompt follows) or
     /// `not_now` (also when swiped away).
@@ -93,7 +96,8 @@ enum AnalyticsEvent: Sendable {
         motionAuthorized: Bool,
         plannedMinutes: Int?,
         flipCount: Int,
-        rerouteCount: Int
+        rerouteCount: Int,
+        speed: WalkSpeedStats
     )
     /// The user accepted the wrong-way prompt and the route was reversed.
     case routeFlipped(routeId: UUID)
@@ -143,7 +147,15 @@ enum AnalyticsEvent: Sendable {
     case subscriptionRestored(productId: String, plan: String, isSandbox: Bool)
     /// The off-route detector confirmed the user is `distanceMeters` from
     /// the active route (after the hold time).
-    case offRouteDetected(routeId: UUID, distanceMeters: Double)
+    /// `speedKmh` is the GPS speed at that moment (nil when GPS gives none):
+    /// walking ~4–6, cycling 12+, a car far more.
+    case offRouteDetected(routeId: UUID, distanceMeters: Double, speedKmh: Double?)
+    /// The user was off route but no reroute happened. `reason`:
+    /// last_part (in the last 10 % of the route), no_path (nothing left to
+    /// rejoin), directions_failed (Apple Maps directions error). Before
+    /// build 20 these were silent — 6 min of off_route_detected every 10 s
+    /// with no reroute on 27 Nov.
+    case rerouteSkipped(routeId: UUID, reason: String, distanceMeters: Double?)
     /// A reroute was applied. `number` counts reroutes in this walk,
     /// `secondsSinceLast` is nil for the first, `afterFlip` is true when a
     /// wrong-way flip happened since the previous reroute, `reentry` is
@@ -155,7 +167,7 @@ enum AnalyticsEvent: Sendable {
     case reroutePaused(routeId: UUID, reroutes: Int, secondsSinceWalkStart: Double)
     /// The user ended the walk without finishing it (progress not saved to
     /// history). Not emitted when the app is just closed.
-    case walkEndedEarly(routeId: UUID, durationSeconds: TimeInterval, distanceMeters: Double, rerouteCount: Int, flipCount: Int, reroutesPaused: Bool)
+    case walkEndedEarly(routeId: UUID, durationSeconds: TimeInterval, distanceMeters: Double, rerouteCount: Int, flipCount: Int, reroutesPaused: Bool, speed: WalkSpeedStats)
 
     /// Stable event name stored in the `event` column.
     var name: String {
@@ -190,6 +202,7 @@ enum AnalyticsEvent: Sendable {
         case .subscriptionRestored: return "subscription_restored"
         case .offRouteDetected:    return "off_route_detected"
         case .rerouteTriggered:    return "reroute_triggered"
+        case .rerouteSkipped:      return "reroute_skipped"
         case .reroutePaused:       return "reroute_paused"
         case .walkEndedEarly:      return "walk_ended_early"
         }
@@ -236,13 +249,16 @@ enum AnalyticsEvent: Sendable {
                 "distance_km": .double(distanceKm),
                 "source": .string(source)
             ]
-        case .walkStarted(let routeId, let plannedMinutes, let plannedKm):
-            return [
+        case .walkStarted(let routeId, let plannedMinutes, let plannedKm, let paceSettingKmh, let plannedSpeedKmh):
+            var props: [String: AnalyticsValue] = [
                 "route_id": .string(routeId.uuidString),
                 "planned_minutes": .int(plannedMinutes),
-                "planned_distance_km": .double(plannedKm)
+                "planned_distance_km": .double(plannedKm),
+                "pace_setting_kmh": .double(Self.oneDecimal(paceSettingKmh))
             ]
-        case .walkCompleted(let routeId, let duration, let distance, let steps, let motionAuthorized, let planned, let flips, let reroutes):
+            if let plannedSpeedKmh { props["planned_speed_kmh"] = .double(Self.oneDecimal(plannedSpeedKmh)) }
+            return props
+        case .walkCompleted(let routeId, let duration, let distance, let steps, let motionAuthorized, let planned, let flips, let reroutes, let speed):
             var props: [String: AnalyticsValue] = [
                 "route_id": .string(routeId.uuidString),
                 "duration_seconds": .double(duration),
@@ -253,6 +269,7 @@ enum AnalyticsEvent: Sendable {
             ]
             if let steps { props["step_count"] = .int(steps) }
             if let planned { props["planned_minutes"] = .int(planned) }
+            speed.add(to: &props)
             return props
         case .motionExplainerAnswered(let choice):
             return ["choice": .string(choice)]
@@ -300,8 +317,14 @@ enum AnalyticsEvent: Sendable {
                 "plan": .string(plan),
                 "is_sandbox": .bool(isSandbox)
             ]
-        case .offRouteDetected(let routeId, let distanceMeters):
-            return ["route_id": .string(routeId.uuidString), "distance_meters": .double(distanceMeters.rounded())]
+        case .offRouteDetected(let routeId, let distanceMeters, let speedKmh):
+            var props: [String: AnalyticsValue] = ["route_id": .string(routeId.uuidString), "distance_meters": .double(distanceMeters.rounded())]
+            if let speedKmh { props["speed_kmh"] = .double(Self.oneDecimal(speedKmh)) }
+            return props
+        case .rerouteSkipped(let routeId, let reason, let distanceMeters):
+            var props: [String: AnalyticsValue] = ["route_id": .string(routeId.uuidString), "reason": .string(reason)]
+            if let distanceMeters { props["distance_meters"] = .double(distanceMeters.rounded()) }
+            return props
         case .rerouteTriggered(let routeId, let number, let distanceMeters, let secondsSinceLast, let afterFlip, let reentry, let trigger):
             var props: [String: AnalyticsValue] = [
                 "route_id": .string(routeId.uuidString),
@@ -319,8 +342,8 @@ enum AnalyticsEvent: Sendable {
                 "reroutes": .int(reroutes),
                 "seconds_since_walk_start": .double(secondsSinceWalkStart.rounded())
             ]
-        case .walkEndedEarly(let routeId, let durationSeconds, let distanceMeters, let rerouteCount, let flipCount, let reroutesPaused):
-            return [
+        case .walkEndedEarly(let routeId, let durationSeconds, let distanceMeters, let rerouteCount, let flipCount, let reroutesPaused, let speed):
+            var props: [String: AnalyticsValue] = [
                 "route_id": .string(routeId.uuidString),
                 "duration_seconds": .double(durationSeconds.rounded()),
                 "distance_meters": .double(distanceMeters.rounded()),
@@ -328,6 +351,8 @@ enum AnalyticsEvent: Sendable {
                 "flip_count": .int(flipCount),
                 "reroutes_paused": .bool(reroutesPaused)
             ]
+            speed.add(to: &props)
+            return props
         }
     }
 
@@ -338,5 +363,29 @@ enum AnalyticsEvent: Sendable {
         guard let latitude, let longitude, latitude.isFinite, longitude.isFinite else { return }
         props["lat"] = .double(coarse(latitude))
         props["lon"] = .double(coarse(longitude))
+    }
+
+    static func oneDecimal(_ value: Double) -> Double { (value * 10).rounded() / 10 }
+}
+
+/// How fast a walk actually went, to compare with the pace its loop was
+/// made for. All km/h; nil when there isn't enough to measure.
+struct WalkSpeedStats: Equatable, Sendable {
+    /// Distance ÷ total time, stops included.
+    var averageKmh: Double?
+    /// Mean GPS speed while moving (fixes ≥ 0.5 m/s), stops excluded.
+    var movingKmh: Double?
+    /// Settings › Walking pace the loop was generated for.
+    var paceSettingKmh: Double?
+    /// The route's own distance ÷ duration (what its "N min" assumes).
+    var plannedKmh: Double?
+
+    static let empty = WalkSpeedStats()
+
+    func add(to props: inout [String: AnalyticsValue]) {
+        if let averageKmh { props["avg_speed_kmh"] = .double(AnalyticsEvent.oneDecimal(averageKmh)) }
+        if let movingKmh { props["moving_speed_kmh"] = .double(AnalyticsEvent.oneDecimal(movingKmh)) }
+        if let paceSettingKmh { props["pace_setting_kmh"] = .double(AnalyticsEvent.oneDecimal(paceSettingKmh)) }
+        if let plannedKmh { props["planned_speed_kmh"] = .double(AnalyticsEvent.oneDecimal(plannedKmh)) }
     }
 }

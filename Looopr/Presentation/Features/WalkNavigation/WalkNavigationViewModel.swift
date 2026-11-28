@@ -97,9 +97,32 @@ final class WalkNavigationViewModel {
     var rerouteStormCount = 3
     var rerouteStormWindowSeconds: TimeInterval = 180
     var rerouteCooldownSeconds: TimeInterval
+    /// Automatic reroutes since the user last actually followed a route
+    /// (walked `rejoinFollowMeters` within `rejoinCorridorMeters` of it).
+    /// Reaching `rerouteStormCount` pauses rerouting whatever the timing:
+    /// on 27 Nov a walker left 20 new routes in a row 65–96 s apart, so
+    /// "3 within 3 minutes" never tripped.
+    private var reroutesSinceFollowing = 0
+    /// Metres walked on the active route since the last automatic reroute.
+    private var followedMetersSinceReroute: Double = 0
+    private var lastFollowCoordinate: CLLocationCoordinate2D?
+    private var lastRerouteSkip: (reason: String, at: Date)?
+    var rejoinFollowMeters: Double = 150
+    var rejoinCorridorMeters: Double = 30
     /// True once rerouting was paused at least once in this walk (reported
     /// on walk_completed / walk_ended_early).
     private var didPauseReroutes = false
+
+    // Speed of this walk, compared on walk_completed / walk_ended_early with
+    // the pace the loop was made for.
+    /// Settings › Walking pace (km/h) the loop was generated for.
+    var paceSettingKmh: Double
+    /// Latest GPS speed (m/s), nil when the fix has none.
+    private(set) var lastSpeedMetersPerSecond: Double?
+    private var movingSpeedSum: Double = 0
+    private var movingSpeedSamples = 0
+    /// GPS speed at or above this counts as moving (≈1.8 km/h).
+    static let movingSpeedThreshold: Double = 0.5
     /// A wrong-way flip happened since the last reroute (reported on the
     /// next reroute: a flip that is immediately followed by reroutes
     /// means the flipped route pointed somewhere the user didn't want).
@@ -259,6 +282,7 @@ final class WalkNavigationViewModel {
         self.walkHistoryRepository = walkHistoryRepository
         self.config = configuration
         self.rerouteCooldownSeconds = configuration.navigation.rerouteCooldownSeconds
+        self.paceSettingKmh = SettingsManager.shared.walkingPace.kilometresPerHour
         self.stepTracker = StepTracker(configuration: configuration)
         self.wrongWayDetector = WrongWayDetector(configuration: configuration)
         // Capture the route forecast on the session so planned-vs-actual is
@@ -299,7 +323,9 @@ final class WalkNavigationViewModel {
         analytics.track(.walkStarted(
             routeId: route.id,
             plannedMinutes: route.durationMinutes,
-            plannedDistanceKm: route.distanceKilometers
+            plannedDistanceKm: route.distanceKilometers,
+            paceSettingKmh: paceSettingKmh,
+            plannedSpeedKmh: plannedSpeedKmh
         ))
         wrongWayDetector.startSession()
         syncWrongWayDebug()
@@ -421,7 +447,8 @@ final class WalkNavigationViewModel {
             motionAuthorized: pedometerService.isAuthorized,
             plannedMinutes: session.plannedDurationMinutes,
             flipCount: flipCount,
-            rerouteCount: rerouteCount
+            rerouteCount: rerouteCount,
+            speed: speedStats
         ))
         isFinished = true
     }
@@ -438,7 +465,8 @@ final class WalkNavigationViewModel {
             distanceMeters: session.distanceWalkedMeters,
             rerouteCount: rerouteCount,
             flipCount: flipCount,
-            reroutesPaused: didPauseReroutes
+            reroutesPaused: didPauseReroutes,
+            speed: speedStats
         ))
         // `stop()` stamps finishedAt; an ended walk is not a finished one.
         session.finishedAt = nil
@@ -476,12 +504,19 @@ final class WalkNavigationViewModel {
     /// and the banner takes over.
     func offRouteConfirmed(distanceMeters: Double) {
         guard !isRerouting, !isFlippingRoute, !showWrongWayPrompt else { return }
-        analytics.track(.offRouteDetected(routeId: route.id, distanceMeters: distanceMeters))
+        analytics.track(.offRouteDetected(
+            routeId: route.id,
+            distanceMeters: distanceMeters,
+            speedKmh: lastSpeedMetersPerSecond.map { $0 * 3.6 }
+        ))
         guard !isReroutePaused else { return }
 
         let windowStart = Date().addingTimeInterval(-rerouteStormWindowSeconds)
         automaticRerouteTimes.removeAll { $0 < windowStart }
-        if automaticRerouteTimes.count >= rerouteStormCount {
+        // Pause when the last reroutes came in quick succession, or when the
+        // user hasn't followed any of the last few new routes at all.
+        if automaticRerouteTimes.count >= rerouteStormCount
+            || reroutesSinceFollowing >= rerouteStormCount {
             pauseRerouting()
             return
         }
@@ -493,6 +528,7 @@ final class WalkNavigationViewModel {
     func resumeGuidance() {
         isReroutePaused = false
         automaticRerouteTimes.removeAll()
+        reroutesSinceFollowing = 0
         rerouteFromCurrentPosition(bypassCooldown: true, trigger: .manual, distanceMeters: nil)
     }
 
@@ -516,7 +552,63 @@ final class WalkNavigationViewModel {
         if distance <= config.navigation.offRouteThresholdMeters {
             isReroutePaused = false
             automaticRerouteTimes.removeAll()
+            reroutesSinceFollowing = 0
             logger.info("Back on route — automatic rerouting resumed")
+        }
+    }
+
+    /// Counts metres walked along the active route after an automatic
+    /// reroute; once the user has clearly followed it, the run of
+    /// unfollowed reroutes is over.
+    private func trackRouteFollowing(_ coordinate: CLLocationCoordinate2D) {
+        guard reroutesSinceFollowing > 0, !isReroutePaused, activePolyline.count >= 2 else {
+            lastFollowCoordinate = nil
+            return
+        }
+        let distance = RouteGeometry.minimumDistance(from: coordinate, toPolyline: activePolyline)
+        guard distance <= rejoinCorridorMeters else {
+            lastFollowCoordinate = nil
+            return
+        }
+        if let last = lastFollowCoordinate {
+            let step = last.distance(to: coordinate)
+            // Ignore GPS jumps.
+            if step < Self.distanceStepMaxMeters { followedMetersSinceReroute += step }
+        }
+        lastFollowCoordinate = coordinate
+        if followedMetersSinceReroute >= rejoinFollowMeters {
+            reroutesSinceFollowing = 0
+            followedMetersSinceReroute = 0
+            lastFollowCoordinate = nil
+        }
+    }
+
+    /// The route's own speed: distance ÷ duration, i.e. what its "N min" assumes.
+    var plannedSpeedKmh: Double? {
+        guard route.durationMinutes > 0, route.distanceKilometers > 0 else { return nil }
+        return route.distanceKilometers / (Double(route.durationMinutes) / 60)
+    }
+
+    /// Speeds for walk_completed / walk_ended_early.
+    var speedStats: WalkSpeedStats {
+        let duration = session.durationSeconds > 0 ? session.durationSeconds : Date().timeIntervalSince(startTime)
+        let average: Double? = (duration >= 60 && session.distanceWalkedMeters > 0)
+            ? (session.distanceWalkedMeters / duration) * 3.6 : nil
+        let moving: Double? = movingSpeedSamples >= 10
+            ? (movingSpeedSum / Double(movingSpeedSamples)) * 3.6 : nil
+        return WalkSpeedStats(averageKmh: average, movingKmh: moving,
+                              paceSettingKmh: paceSettingKmh, plannedKmh: plannedSpeedKmh)
+    }
+
+    private func recordSpeed(_ location: CLLocation) {
+        guard location.speed >= 0, location.speedAccuracy < 0 || location.speedAccuracy <= 2.5 else {
+            lastSpeedMetersPerSecond = nil
+            return
+        }
+        lastSpeedMetersPerSecond = location.speed
+        if location.speed >= Self.movingSpeedThreshold {
+            movingSpeedSum += location.speed
+            movingSpeedSamples += 1
         }
     }
 
@@ -647,11 +739,13 @@ final class WalkNavigationViewModel {
         }
 
         accumulateDistance(to: coordinate)
+        recordSpeed(clLocation)
 
         // Refresh progress index, remaining distance, and route bearing now
         // that the user has moved.
         updateRouteProgress()
         clearReroutePauseIfBackOnRoute(coordinate)
+        trackRouteFollowing(coordinate)
         checkWrongWayIfNeeded(clLocation)
 
         // Food spot proximity
@@ -896,10 +990,14 @@ final class WalkNavigationViewModel {
         let routeProgress = Double(closestIdx) / Double(max(1, activePolyline.count - 1))
         if routeProgress > (1.0 - config.navigation.suppressRerouteLastPercent) {
             logger.info("Last 10% — skipping reroute")
+            trackRerouteSkipped("last_part", distanceMeters: distanceMeters)
             return
         }
 
-        guard closestIdx + 1 < activePolyline.count else { return }
+        guard closestIdx + 1 < activePolyline.count else {
+            trackRerouteSkipped("no_path", distanceMeters: distanceMeters)
+            return
+        }
         let remaining = Array(activePolyline[(closestIdx + 1)...])
 
         // Try smart re-entry: forward-facing intersection in heading corridor
@@ -931,7 +1029,10 @@ final class WalkNavigationViewModel {
                 skipDist += activePolyline[skipIdx - 1].distance(to: activePolyline[skipIdx])
                 skipIdx += 1
             }
-            guard skipIdx < activePolyline.count else { return }
+            guard skipIdx < activePolyline.count else {
+                trackRerouteSkipped("no_path", distanceMeters: distanceMeters)
+                return
+            }
             pathAfterRejoin = Array(activePolyline[skipIdx...])
             debugReentryCoordinate = nil
             reentry = "fallback"
@@ -945,7 +1046,12 @@ final class WalkNavigationViewModel {
             let secondsSinceLast = lastRerouteTime.map { now.timeIntervalSince($0) }
             lastRerouteTime = now
             debugLastRerouteDate = lastRerouteTime
-            if trigger == .automatic { automaticRerouteTimes.append(now) }
+            if trigger == .automatic {
+                automaticRerouteTimes.append(now)
+                reroutesSinceFollowing += 1
+            }
+            followedMetersSinceReroute = 0
+            lastFollowCoordinate = nil
             triggerHaptic()
             logger.info("Rerouted: \(steps.count) steps")
             rerouteCount += 1
@@ -975,7 +1081,18 @@ final class WalkNavigationViewModel {
             }
         } catch {
             logger.error("Reroute failed: \(error)")
+            trackRerouteSkipped("directions_failed", distanceMeters: distanceMeters)
         }
+    }
+
+    /// Off route but no reroute: logged once per off-route episode (the
+    /// detector re-confirms every ~10 s while the user stays off route).
+    private func trackRerouteSkipped(_ reason: String, distanceMeters: Double?) {
+        let now = Date()
+        if let last = lastRerouteSkip, last.reason == reason,
+           now.timeIntervalSince(last.at) < 120 { return }
+        lastRerouteSkip = (reason, now)
+        analytics.track(.rerouteSkipped(routeId: route.id, reason: reason, distanceMeters: distanceMeters))
     }
 
     private func performConfirmedRouteFlip(from location: CLLocationCoordinate2D) async {

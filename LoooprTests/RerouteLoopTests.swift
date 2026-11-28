@@ -639,3 +639,117 @@ final class RerouteStormTests: XCTestCase {
         XCTAssertEqual(analytics.names, ["off_route_detected"])
     }
 }
+
+// MARK: - Slow reroute storm, skipped reroutes and walking speed (27 Nov 2026)
+
+/// 27 Nov (build 18): a walker left 20 new routes in a row, 65–96 s apart,
+/// so "3 reroutes within 3 minutes" never tripped and the pause never came.
+/// Also: 4 minutes of off-route with no reroute and no event, and no way to
+/// tell walking from cycling.
+extension RerouteStormTests {
+
+    private func fix(_ coordinate: CLLocationCoordinate2D, speed: Double = 1.4) -> CLLocation {
+        CLLocation(coordinate: coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                   course: 0, speed: speed, timestamp: Date())
+    }
+
+    func testUnfollowedReroutesPauseEvenWhenSpreadOut() async {
+        let analytics = RecordingAnalytics()
+        let vm = makeViewModel(analytics: analytics)
+        vm.rerouteStormWindowSeconds = 0.001   // the time rule can never trip
+        vm.handleLocationUpdate(offRouteFix())
+
+        for _ in 0..<3 {
+            try? await Task.sleep(for: .milliseconds(5))
+            vm.offRouteConfirmed(distanceMeters: 85)
+            await waitForRerouteToFinish(vm)
+        }
+        XCTAssertFalse(vm.isReroutePaused)
+        XCTAssertEqual(analytics.names.filter { $0 == "reroute_triggered" }.count, 3)
+
+        try? await Task.sleep(for: .milliseconds(5))
+        vm.offRouteConfirmed(distanceMeters: 85)
+        await waitForRerouteToFinish(vm)
+
+        XCTAssertTrue(vm.isReroutePaused, "3 reroutes nobody followed pause the 4th, whatever the timing")
+        XCTAssertEqual(analytics.names.filter { $0 == "reroute_triggered" }.count, 3)
+        XCTAssertEqual(analytics.names.last, "reroute_paused")
+    }
+
+    func testFollowingANewRouteResetsTheRun() async {
+        let analytics = RecordingAnalytics()
+        let vm = makeViewModel(analytics: analytics)
+        vm.rerouteStormWindowSeconds = 0.001
+        vm.handleLocationUpdate(offRouteFix())
+        for _ in 0..<2 {
+            try? await Task.sleep(for: .milliseconds(5))
+            vm.offRouteConfirmed(distanceMeters: 85)
+            await waitForRerouteToFinish(vm)
+        }
+
+        // Walk 200 m along the (rerouted) line, 5 m beside it.
+        for i in stride(from: 300.0, through: 500.0, by: 10) {
+            vm.handleLocationUpdate(fix(origin.coordinate(at: i, bearing: 0).coordinate(at: 5, bearing: 90)))
+        }
+
+        // Off again: two more reroutes are fine, the run started over.
+        vm.handleLocationUpdate(offRouteFix())
+        for _ in 0..<2 {
+            try? await Task.sleep(for: .milliseconds(5))
+            vm.offRouteConfirmed(distanceMeters: 85)
+            await waitForRerouteToFinish(vm)
+        }
+        XCTAssertFalse(vm.isReroutePaused)
+        XCTAssertEqual(analytics.names.filter { $0 == "reroute_triggered" }.count, 4)
+    }
+
+    func testOffRouteCarriesSpeed() async {
+        let analytics = RecordingAnalytics()
+        let vm = makeViewModel(analytics: analytics)
+        let off = origin.coordinate(at: 200, bearing: 0).coordinate(at: 100, bearing: 90)
+        vm.handleLocationUpdate(fix(off, speed: 4.5))   // ≈16 km/h: a bike
+        vm.offRouteConfirmed(distanceMeters: 100)
+        await waitForRerouteToFinish(vm)
+
+        let props = analytics.events.first { $0.name == "off_route_detected" }!.properties
+        if case .double(let kmh)? = props["speed_kmh"] { XCTAssertEqual(kmh, 16.2, accuracy: 0.05) } else { XCTFail("speed_kmh") }
+    }
+
+    func testSpeedStatsCompareWithThePlannedPace() {
+        let analytics = RecordingAnalytics()
+        let vm = makeViewModel(analytics: analytics)
+        vm.paceSettingKmh = 4.8
+        for i in 0..<20 {
+            vm.handleLocationUpdate(fix(origin.coordinate(at: Double(i) * 1.4, bearing: 0), speed: 1.4))
+        }
+        vm.handleLocationUpdate(fix(origin.coordinate(at: 28, bearing: 0), speed: 0))   // a stop doesn't count
+
+        let stats = vm.speedStats
+        XCTAssertEqual(stats.movingKmh ?? 0, 5.04, accuracy: 0.01)
+        XCTAssertEqual(stats.paceSettingKmh, 4.8)
+        XCTAssertEqual(stats.plannedKmh ?? 0, 4.0, accuracy: 0.01, "1 km in 15 min")
+        XCTAssertNil(stats.averageKmh, "under a minute: too short to average")
+
+        var props: [String: AnalyticsValue] = [:]
+        stats.add(to: &props)
+        if case .double(let v)? = props["moving_speed_kmh"] { XCTAssertEqual(v, 5.0) } else { XCTFail("moving_speed_kmh") }
+        if case .double(let v)? = props["planned_speed_kmh"] { XCTAssertEqual(v, 4.0) } else { XCTFail("planned_speed_kmh") }
+    }
+
+    func testSkippedRerouteNearTheEndIsLoggedOnce() async {
+        let analytics = RecordingAnalytics()
+        let vm = makeViewModel(analytics: analytics)
+        // 960 m along the 1 km line (last 10 %), 100 m beside it.
+        vm.handleLocationUpdate(fix(origin.coordinate(at: 960, bearing: 0).coordinate(at: 100, bearing: 90)))
+
+        for _ in 0..<3 {
+            vm.offRouteConfirmed(distanceMeters: 100)
+            await waitForRerouteToFinish(vm)
+        }
+
+        XCTAssertEqual(analytics.names.filter { $0 == "reroute_triggered" }.count, 0)
+        XCTAssertEqual(analytics.names.filter { $0 == "reroute_skipped" }.count, 1, "once per episode, not every 10 s")
+        let skipped = analytics.events.first { $0.name == "reroute_skipped" }!.properties
+        if case .string(let reason)? = skipped["reason"] { XCTAssertEqual(reason, "last_part") } else { XCTFail("reason") }
+    }
+}
