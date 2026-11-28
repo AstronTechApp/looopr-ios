@@ -7,6 +7,8 @@ struct WalkNavigationView: View {
     @State private var viewModel: WalkNavigationViewModel
     @State private var offRoute = OffRouteViewModel()
     @State private var showStopConfirmation = false
+    /// A sight or café tapped on the walk map; opens its detail sheet.
+    @State private var selectedPOI: POI?
     @State private var cameraPosition: MapCameraPosition
     /// While true the camera tracks the user: centred just behind the puck
     /// and rotated to the compass heading, so "up" on screen is always the
@@ -231,6 +233,12 @@ struct WalkNavigationView: View {
             .presentationDetents([.medium])
             .presentationDragIndicator(.visible)
         }
+        .sheet(item: $selectedPOI) { poi in
+            // Half height first, so the route stays in view behind it.
+            POIDetailView(poi: poi)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .confirmationDialog(L10n.WalkNavigation.endWalk, isPresented: $showStopConfirmation) {
             Button(L10n.WalkNavigation.saveAndFinish) { Task { await viewModel.finish() } }
             Button(L10n.WalkNavigation.endWalkButton, role: .destructive) {
@@ -393,21 +401,25 @@ struct WalkNavigationView: View {
             // Attraction POI markers
             ForEach(viewModel.route.attractions) { poi in
                 Annotation(poi.name, coordinate: poi.location.clCoordinate) {
-                    Image(systemName: "star.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(LoooprTheme.Colors.routeDot)
-                        .background(Circle().fill(.white).padding(-1))
+                    poiMarkerButton(poi) {
+                        Image(systemName: "star.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(LoooprTheme.Colors.routeDot)
+                            .background(Circle().fill(.white).padding(-1))
+                    }
                 }
             }
 
             // Food spot markers
             ForEach(viewModel.route.foodSpots) { poi in
                 Annotation(poi.name, coordinate: poi.location.clCoordinate) {
-                    Image(systemName: "fork.knife.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.green)
-                        .background(Circle().fill(.white).padding(-2))
-                        .shadow(color: .green.opacity(0.4), radius: 4)
+                    poiMarkerButton(poi) {
+                        Image(systemName: "fork.knife.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(.green)
+                            .background(Circle().fill(.white).padding(-2))
+                            .shadow(color: .green.opacity(0.4), radius: 4)
+                    }
                 }
             }
         }
@@ -420,6 +432,20 @@ struct WalkNavigationView: View {
             DragGesture(minimumDistance: 12)
                 .onChanged { _ in stopFollowingUser() }
         )
+    }
+
+    /// Sights and cafés on the walk map open their detail, like on the route
+    /// screen. Until 1.8 they weren't tappable, and walkers tapped them again
+    /// and again (rage clicks, 25–27 Nov). The 44 pt tap area is invisible;
+    /// the icon keeps its size.
+    private func poiMarkerButton<Label: View>(_ poi: POI, @ViewBuilder label: () -> Label) -> some View {
+        Button { selectedPOI = poi } label: {
+            label()
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(poi.name))
     }
 
     // MARK: - Turn Instruction Banner

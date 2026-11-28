@@ -1,12 +1,22 @@
 import SwiftUI
 
-// Static, non-interactive replicas of real Looopr UI, used as the visual on
-// each onboarding page. They mirror HomeView / RouteDetailView /
-// WalkNavigationView styling so the intro looks like the app itself.
+// Replicas of real Looopr UI, used as the visual on each onboarding page.
+// They mirror HomeView / RouteDetailView / WalkNavigationView styling so the
+// intro looks like the app itself. Pages 2 and 3 are static; page 1 works
+// (since 1.8), because it looks exactly like Home's controls and people
+// tapped it again and again when it didn't respond.
 
 // MARK: - Page 1 · Duration card
 
 struct OnboardingDurationIllustration: View {
+    /// Preview only: Home starts from its own default duration.
+    @State private var minutes: Double = 45
+    /// The real setting, as on Home: the pace picked here is kept.
+    @State private var pace = SettingsManager.shared.walkingPace
+    @State private var isDragging = false
+
+    private let range: ClosedRange<Double> = 15...180
+
     var body: some View {
         VStack(spacing: LoooprTheme.Spacing.lg) {
             HStack(alignment: .bottom) {
@@ -18,8 +28,10 @@ struct OnboardingDurationIllustration: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("45")
+                    Text("\(Int(minutes))")
                         .font(.system(size: 68, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                         .tracking(-2)
                         .foregroundStyle(LoooprTheme.Colors.primary)
                     Text(L10n.Onboarding.minutesUnit)
@@ -31,23 +43,57 @@ struct OnboardingDurationIllustration: View {
             }
 
             VStack(spacing: LoooprTheme.Spacing.xxs) {
-                // Slider (static)
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(LoooprTheme.Colors.surfaceContainerHigh)
-                        .frame(height: 28)
-                    Capsule()
-                        .fill(LoooprTheme.Colors.primary)
-                        .frame(width: 70, height: 8)
-                        .padding(.leading, 12)
-                    Circle()
-                        .fill(LoooprTheme.Colors.surface)
-                        .frame(width: 26, height: 26)
-                        .overlay(Circle().strokeBorder(LoooprTheme.Colors.primary, lineWidth: 3))
-                        .overlay(Circle().fill(LoooprTheme.Colors.primary).frame(width: 8, height: 8))
-                        .padding(.leading, 68)
+                // Slider — drag to try it (same steps as Home: 5 min)
+                GeometryReader { geometry in
+                    let width = geometry.size.width
+                    let inset: CGFloat = 12
+                    let track = max(1, width - inset * 2)
+                    let fraction = (minutes - range.lowerBound) / (range.upperBound - range.lowerBound)
+                    let thumbX = inset + fraction * track
+
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(LoooprTheme.Colors.surfaceContainerHigh)
+                            .frame(height: 28)
+                        Capsule()
+                            .fill(LoooprTheme.Colors.primary)
+                            .frame(width: max(8, thumbX - inset), height: 8)
+                            .padding(.leading, inset)
+                        Circle()
+                            .fill(LoooprTheme.Colors.surface)
+                            .frame(width: 26, height: 26)
+                            .overlay(Circle().strokeBorder(LoooprTheme.Colors.primary, lineWidth: 3))
+                            .overlay(Circle().fill(LoooprTheme.Colors.primary).frame(width: 8, height: 8))
+                            .scaleEffect(isDragging ? 1.15 : 1)
+                            .offset(x: thumbX - 13)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { drag in
+                                isDragging = true
+                                let f = max(0, min(1, (drag.location.x - inset) / track))
+                                let raw = range.lowerBound + f * (range.upperBound - range.lowerBound)
+                                withAnimation(.snappy(duration: 0.15)) {
+                                    minutes = (raw / 5).rounded() * 5
+                                }
+                            }
+                            .onEnded { _ in isDragging = false }
+                    )
+                    .animation(LoooprTheme.Animation.snappy, value: isDragging)
                 }
                 .frame(height: 44)
+                .accessibilityElement()
+                .accessibilityLabel(Text(L10n.Home.howLongWalk))
+                .accessibilityValue(Text("\(Int(minutes)) \(L10n.Onboarding.minutesUnit)"))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: minutes = min(range.upperBound, minutes + 5)
+                    case .decrement: minutes = max(range.lowerBound, minutes - 5)
+                    @unknown default: break
+                    }
+                }
 
                 HStack {
                     Text(L10n.Home.duration15min)
@@ -66,17 +112,21 @@ struct OnboardingDurationIllustration: View {
                     .foregroundStyle(LoooprTheme.Colors.textTertiary)
 
                 HStack(spacing: 10) {
-                    ForEach(SettingsManager.WalkingPace.allCases, id: \.self) { pace in
-                        let isActive = pace == .moderate
+                    ForEach(SettingsManager.WalkingPace.allCases, id: \.self) { option in
+                        let isActive = option == pace
+                        Button {
+                            withAnimation(LoooprTheme.Animation.snappy) { pace = option }
+                            SettingsManager.shared.walkingPace = option
+                        } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: icon(for: pace))
+                            Image(systemName: icon(for: option))
                                 .font(.system(size: 24, weight: isActive ? .semibold : .regular))
                                 .symbolVariant(isActive ? .fill : .none)
-                            Text(pace.label)
+                            Text(option.label)
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
                                 .textCase(.uppercase)
                                 .tracking(0.8)
-                            Text(pace.kilometresPerHour.formattedSpeed(units: SettingsManager.shared.preferredUnits))
+                            Text(option.kilometresPerHour.formattedSpeed(units: SettingsManager.shared.preferredUnits))
                                 .font(.system(size: 10, weight: .medium, design: .rounded))
                                 .opacity(0.7)
                         }
@@ -91,6 +141,9 @@ struct OnboardingDurationIllustration: View {
                                 : nil
                         )
                         .shadow(color: isActive ? LoooprTheme.Colors.primary.opacity(0.25) : .clear, radius: isActive ? 8 : 0, y: isActive ? 4 : 0)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isActive ? .isSelected : [])
                     }
                 }
             }
@@ -98,8 +151,6 @@ struct OnboardingDurationIllustration: View {
         .padding(LoooprTheme.Spacing.xl)
         .background(LoooprTheme.Colors.surfaceSecondary)
         .clipShape(RoundedRectangle(cornerRadius: LoooprTheme.Radius.xl))
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func icon(for pace: SettingsManager.WalkingPace) -> String {
