@@ -49,6 +49,12 @@ struct FinishWalkView: View {
     // MARK: - Body
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Finish walk")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack(alignment: .top) {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

@@ -32,6 +32,9 @@ struct LoooprApp: App {
             host: Secrets.postHogHost
         )
         config.errorTrackingConfig.autoCapture = false
+        // Automatic names are UIKit containers, the same for every SwiftUI
+        // screen; screens report themselves via `.analyticsScreen(_:)`.
+        config.captureScreenViews = false
         PostHogSDK.shared.setup(config)
     }
 

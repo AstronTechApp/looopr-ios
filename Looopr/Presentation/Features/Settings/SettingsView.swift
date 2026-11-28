@@ -18,6 +18,12 @@ struct SettingsView: View {
     @State private var isPremiumSubscriber = false
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Settings")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

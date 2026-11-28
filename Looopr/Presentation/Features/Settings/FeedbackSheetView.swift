@@ -31,6 +31,12 @@ struct FeedbackSheetView: View {
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Feedback")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         NavigationStack {
             ZStack {
                 LoooprTheme.Colors.background

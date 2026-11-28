@@ -19,6 +19,12 @@ struct LocationSearchView: View {
     @State private var showResolveError = false
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Location search")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         NavigationStack {
             List {
                 // Current Location row

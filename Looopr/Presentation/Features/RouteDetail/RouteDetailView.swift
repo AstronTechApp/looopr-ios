@@ -38,6 +38,12 @@ struct RouteDetailView: View {
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Route detail")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack(alignment: .top) {
             // Full-bleed interactive map — fills entire screen behind the sheet
             routeMap

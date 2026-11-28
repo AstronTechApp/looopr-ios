@@ -7,6 +7,12 @@ struct HomeView: View {
     @State private var showLocationSearch = false
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Home")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

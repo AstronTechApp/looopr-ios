@@ -17,6 +17,12 @@ struct OnboardingView: View {
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Onboarding")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background.ignoresSafeArea()
 

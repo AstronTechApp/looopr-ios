@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import PostHog
 import Supabase
 import os
@@ -97,4 +98,61 @@ enum InstallID {
         defaults.set(id.uuidString, forKey: key)
         return id
     }()
+}
+
+// MARK: - Screen names (PostHog)
+
+/// Readable screen names for PostHog. Its automatic screen capture names
+/// screens after their UIKit container, which in a SwiftUI app is the same
+/// for almost every screen (`NavigationStackHostingController<AnyView>`),
+/// so it is switched off in `LoooprApp` and each screen reports itself.
+///
+/// Keeps the screens that are on display in order of appearance. When the
+/// last one goes away (a sheet closes, say) the one under it is reported
+/// again, so later events aren't attributed to a screen that's gone.
+/// PostHog only: screen views are not mirrored to Supabase.
+@MainActor
+final class ScreenTracker {
+    static let shared = ScreenTracker()
+
+    private var visible: [(id: UUID, name: String, properties: [String: Any]?)] = []
+
+    func appeared(id: UUID, name: String, properties: [String: Any]?) {
+        visible.removeAll { $0.id == id }
+        visible.append((id, name, properties))
+        send(name, properties)
+    }
+
+    func disappeared(id: UUID) {
+        guard let index = visible.firstIndex(where: { $0.id == id }) else { return }
+        let wasTop = index == visible.count - 1
+        visible.remove(at: index)
+        if wasTop, let top = visible.last {
+            send(top.name, top.properties)
+        }
+    }
+
+    private func send(_ name: String, _ properties: [String: Any]?) {
+        guard Secrets.hasPostHogProjectToken, Secrets.hasPostHogHost else { return }
+        PostHogSDK.shared.screen(name, properties: properties)
+    }
+}
+
+private struct AnalyticsScreenModifier: ViewModifier {
+    let name: String
+    let properties: [String: Any]?
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { ScreenTracker.shared.appeared(id: id, name: name, properties: properties) }
+            .onDisappear { ScreenTracker.shared.disappeared(id: id) }
+    }
+}
+
+extension View {
+    /// Reports this view to PostHog as the screen `name` while it is shown.
+    func analyticsScreen(_ name: String, properties: [String: Any]? = nil) -> some View {
+        modifier(AnalyticsScreenModifier(name: name, properties: properties))
+    }
 }

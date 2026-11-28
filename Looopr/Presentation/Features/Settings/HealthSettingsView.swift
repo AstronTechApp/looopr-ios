@@ -17,6 +17,12 @@ struct HealthSettingsView: View {
         ServiceContainer.shared.resolveOptional(HealthWorkoutSaving.self)
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Health settings")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

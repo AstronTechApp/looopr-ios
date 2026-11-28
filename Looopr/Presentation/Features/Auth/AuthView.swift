@@ -35,6 +35,12 @@ struct AuthView: View {
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Sign in")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

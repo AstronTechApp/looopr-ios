@@ -116,6 +116,12 @@ struct WalkNavigationView: View {
     // MARK: - Body
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Walk")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             // Full-screen 3D map
             navigationMap
@@ -871,6 +877,12 @@ private struct MotionExplainerSheet: View {
     let onNotNow: () -> Void
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Step counting explainer")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         VStack(spacing: LoooprTheme.Spacing.md) {
             Image(systemName: "shoeprints.fill")
                 .font(.system(size: 44))

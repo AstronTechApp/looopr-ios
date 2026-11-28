@@ -17,6 +17,12 @@ struct RouteSelectionView: View {
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Route results")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

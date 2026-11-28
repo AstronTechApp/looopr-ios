@@ -12,6 +12,12 @@ struct SavedRoutesView: View {
     @State private var showRemoveAlert = false
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Saved routes")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

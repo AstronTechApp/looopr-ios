@@ -8,6 +8,12 @@ struct ProfileView: View {
     @State private var showSettings = false
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Profile")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

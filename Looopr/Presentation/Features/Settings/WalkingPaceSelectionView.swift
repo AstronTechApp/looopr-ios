@@ -5,6 +5,12 @@ struct WalkingPaceSelectionView: View {
     @State private var settings = SettingsManager.shared
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Walking pace")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

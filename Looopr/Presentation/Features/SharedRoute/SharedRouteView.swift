@@ -8,6 +8,12 @@ struct SharedRouteView: View {
     @State private var isLoading = true
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Shared route")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         Group {
             if isLoading {
                 LoadingStateView(message: L10n.SharedRoute.loading)

@@ -10,6 +10,12 @@ struct PrivacySettingsView: View {
     @State private var errorMessage: String?
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Privacy settings")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack {
             LoooprTheme.Colors.background
                 .ignoresSafeArea()

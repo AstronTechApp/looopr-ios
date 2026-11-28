@@ -14,6 +14,12 @@ struct POIDetailView: View {
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Place detail")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: LoooprTheme.Spacing.md) {

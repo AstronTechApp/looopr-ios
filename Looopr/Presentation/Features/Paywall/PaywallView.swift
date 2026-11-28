@@ -14,11 +14,20 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: PaywallViewModel
 
+    private let source: PaywallSource
+
     init(source: PaywallSource) {
+        self.source = source
         _viewModel = State(initialValue: PaywallViewModel(source: source))
     }
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Paywall", properties: ["source": source.rawValue])
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         Group {
             if viewModel.isConfigured {
                 RevenueCatUI.PaywallView(displayCloseButton: true)

@@ -25,6 +25,12 @@ struct WalkDetailView: View {
     @State private var sheetPresentAttempts = 0
 
     var body: some View {
+        screenBody
+            .analyticsScreen("Walk detail")
+    }
+
+    @ViewBuilder
+    private var screenBody: some View {
         ZStack(alignment: .top) {
             // Full-screen map
             routeMap
